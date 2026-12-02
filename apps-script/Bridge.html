@@ -12,21 +12,34 @@
     const BRIDGE_CHANNEL = <?!= JSON.stringify(bridgeChannel) ?>;
     const SOURCE = 'ourhome-gas-bridge';
 
-    function sendToApp(message) {
-      window.top.postMessage({source:SOURCE,bridgeChannel:BRIDGE_CHANNEL,...message},APP_ORIGIN);
+    function sendToApp(targetWindow, message) {
+      targetWindow.postMessage({source:SOURCE,bridgeChannel:BRIDGE_CHANNEL,...message},APP_ORIGIN);
+    }
+
+    function announceReady() {
+      const message = {source:SOURCE,bridgeChannel:BRIDGE_CHANNEL,type:'ready'};
+      const visited = new Set();
+      let target = window.parent;
+      while (target && target !== window && !visited.has(target)) {
+        visited.add(target);
+        target.postMessage(message,'*');
+        if (target === window.top) break;
+        try { target = target.parent; } catch { break; }
+      }
     }
 
     window.addEventListener('message', event => {
       if (event.source !== window.top || event.origin !== APP_ORIGIN) return;
       const message = event.data || {};
       if (message.source !== 'ourhome-pwa' || message.bridgeChannel !== BRIDGE_CHANNEL || message.type !== 'request' || !message.requestId) return;
+      const appWindow = event.source;
       google.script.run
-        .withSuccessHandler(value => sendToApp({requestId:message.requestId,ok:true,value}))
-        .withFailureHandler(error => sendToApp({requestId:message.requestId,ok:false,error:error.message||String(error)}))
+        .withSuccessHandler(value => sendToApp(appWindow,{requestId:message.requestId,ok:true,value}))
+        .withFailureHandler(error => sendToApp(appWindow,{requestId:message.requestId,ok:false,error:error.message||String(error)}))
         .apiRequest(message.accessToken,message.action,message.payload);
     });
 
-    sendToApp({type:'ready'});
+    announceReady();
   </script>
 </body>
 </html>
