@@ -4,7 +4,7 @@ This Apps Script project is the data bridge for the GitHub Pages PWA. It runs as
 
 ## Update the project
 
-1. Replace `Code.gs` with this folder's `Code.gs` and add an HTML file named `Bridge` using `Bridge.html`.
+1. Replace `Code.gs` with this folder's `Code.gs`. Add an HTML file named `Bridge`, or replace the contents of the existing `Bridge.html` file with this folder's `Bridge.html`.
 2. Save, then run `setup()` once in the editor as the spreadsheet owner. Approve spreadsheet and outbound HTTPS access. If this project already initialized the ledger, its stored spreadsheet ID is reused.
 3. In **Project Settings → Script properties**, set:
    - `OURHOME_APP_ORIGIN`: `https://ourhome0904.github.io` (no repository path).

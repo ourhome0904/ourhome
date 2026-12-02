@@ -3,10 +3,12 @@ const LEDGER_HEADERS = ['id', 'type', 'title', 'amount', 'category', 'date', 'pe
 const LEDGER_ID_PROPERTY = 'OURHOME_SPREADSHEET_ID';
 const LEDGER_OWNER_PROPERTY = 'OURHOME_OWNER_EMAIL';
 
-function doGet() {
+function doGet(e) {
   const props = PropertiesService.getScriptProperties();
   const template = HtmlService.createTemplateFromFile('Bridge');
   template.parentOrigin = props.getProperty('OURHOME_APP_ORIGIN') || 'https://ourhome0904.github.io';
+  const requestedChannel = String((e && e.parameter && e.parameter.bridgeChannel) || '');
+  template.bridgeChannel = /^[A-Za-z0-9-]{1,100}$/.test(requestedChannel) ? requestedChannel : '';
   return template.evaluate()
     .setTitle('우리집 — 함께 쓰는 가계부')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')

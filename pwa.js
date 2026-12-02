@@ -5,7 +5,7 @@
   const COLORS = ['#83a98a','#e3b4a8','#d4bf88','#91a9bc','#baa4c4','#e5c691','#88b5ad','#ce9f9f','#abb29d'];
   const $ = id => document.getElementById(id);
   let currentMonth = new Date(); currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-  let rows = [], type = 'expense', authToken = null, oauthClient = null, bridgeOrigin = null, deferredInstallPrompt = null, toastTimer;
+  let rows = [], type = 'expense', authToken = null, oauthClient = null, bridgeOrigin = null, bridgeChannel = null, bridgeWindow = null, deferredInstallPrompt = null, toastTimer;
   const pending = new Map();
   let resolveBridgeReady;
   const bridgeReady = new Promise(resolve => { resolveBridgeReady = resolve; });
@@ -21,11 +21,17 @@
   function setAuthMessage(message, error=false) { const el=$('authMessage'); el.textContent=message; el.classList.toggle('auth-error',error); }
 
   window.addEventListener('message', event => {
-    if (event.source !== $('gasBridge').contentWindow || !validBridgeOrigin(event.origin)) return;
+    if (!validBridgeOrigin(event.origin)) return;
     const data = event.data || {};
-    if (data.source !== 'ourhome-gas-bridge') return;
-    bridgeOrigin = event.origin;
-    if (data.type === 'ready') { if (resolveBridgeReady) resolveBridgeReady(); return; }
+    if (data.source !== 'ourhome-gas-bridge' || !bridgeChannel || data.bridgeChannel !== bridgeChannel) return;
+    if (data.type === 'ready') {
+      if (!event.source || typeof event.source.postMessage !== 'function') return;
+      bridgeOrigin = event.origin;
+      bridgeWindow = event.source;
+      if (resolveBridgeReady) resolveBridgeReady();
+      return;
+    }
+    if (event.source !== bridgeWindow) return;
     const call = pending.get(data.requestId);
     if (!call) return;
     pending.delete(data.requestId); clearTimeout(call.timer);
@@ -40,7 +46,7 @@
       const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       const timer = setTimeout(()=>{pending.delete(requestId);reject(new Error('Apps Script 응답 시간이 초과됐어요.'));},20000);
       pending.set(requestId,{resolve,reject,timer});
-      $('gasBridge').contentWindow.postMessage({source:'ourhome-pwa',type:'request',requestId,accessToken:authToken,action,payload},bridgeOrigin);
+      bridgeWindow.postMessage({source:'ourhome-pwa',bridgeChannel,type:'request',requestId,accessToken:authToken,action,payload},bridgeOrigin);
     });
   }
   function handleAuthToken(response) {
@@ -54,7 +60,10 @@
     if (!window.google || !google.accounts || !google.accounts.oauth2) { if(gisAttempts++<40)setTimeout(initGoogleSignIn,250);else setAuthMessage('Google 로그인 서비스를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',true); return; }
     oauthClient = google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'openid email',callback:handleAuthToken,error_callback:()=>setAuthMessage('Google 로그인을 진행하지 못했어요. 다시 시도해 주세요.',true)});
     $('googleConnectBtn').hidden=false;
-    $('gasBridge').src = CFG.appsScriptUrl;
+    const bridgeUrl = new URL(CFG.appsScriptUrl);
+    bridgeChannel = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    bridgeUrl.searchParams.set('bridgeChannel', bridgeChannel);
+    $('gasBridge').src = bridgeUrl.toString();
   }
 
   function monthRows(date=currentMonth) { const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; return rows.filter(r=>String(r.date).slice(0,7)===key); }

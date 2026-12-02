@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ourhome-pwa-v1';
+const CACHE_NAME = 'ourhome-pwa-v2';
 const APP_FILES = [
   './', './index.html', './styles.css', './config.js', './pwa.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
