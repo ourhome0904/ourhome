@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   let currentMonth = new Date(); currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
   let rows = [], type = 'expense', authToken = null, oauthClient = null, bridgeOrigin = null, bridgeChannel = null, bridgeWindow = null, deferredInstallPrompt = null, toastTimer;
+  const bridgeDiagnostics = { frame: '대기', origin: '없음', source: '없음', type: '없음', channel: '없음' };
   const pending = new Map();
   let resolveBridgeReady;
   const bridgeReady = new Promise(resolve => { resolveBridgeReady = resolve; });
@@ -21,8 +22,16 @@
   function setAuthMessage(message, error=false) { const el=$('authMessage'); el.textContent=message; el.classList.toggle('auth-error',error); }
 
   window.addEventListener('message', event => {
-    if (!validBridgeOrigin(event.origin)) return;
     const data = event.data || {};
+    if (data.source === 'ourhome-gas-bridge' || validBridgeOrigin(event.origin)) {
+      let originHost = event.origin || 'null';
+      try { originHost = new URL(event.origin).hostname; } catch {}
+      bridgeDiagnostics.origin = originHost;
+      bridgeDiagnostics.source = data.source || '태그 없음';
+      bridgeDiagnostics.type = data.type || '유형 없음';
+      bridgeDiagnostics.channel = data.bridgeChannel === bridgeChannel ? '일치' : '불일치';
+    }
+    if (!validBridgeOrigin(event.origin)) return;
     if (data.source !== 'ourhome-gas-bridge' || !bridgeChannel || data.bridgeChannel !== bridgeChannel) return;
     if (data.type === 'ready') {
       if (!event.source || typeof event.source.postMessage !== 'function') return;
@@ -41,7 +50,7 @@
   async function callServer(action, payload) {
     if (!authToken) throw new Error('먼저 Google 계정으로 로그인해 주세요.');
     if (!CFG.appsScriptUrl || CFG.appsScriptUrl.includes('YOUR_')) throw new Error('Apps Script 배포 URL을 config.js에 입력해 주세요.');
-    await Promise.race([bridgeReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Apps Script 연결을 불러오지 못했어요. 배포 URL과 iframe 접근 설정을 확인해 주세요.')),20000))]);
+    await Promise.race([bridgeReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error(`Apps Script 연결을 불러오지 못했어요. 배포 URL과 iframe 접근 설정을 확인해 주세요. (진단: iframe ${bridgeDiagnostics.frame}, 도메인 ${bridgeDiagnostics.origin}, 메시지 ${bridgeDiagnostics.source}/${bridgeDiagnostics.type}, 채널 ${bridgeDiagnostics.channel})`)),20000))]);
     return new Promise((resolve,reject) => {
       const requestId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
       const timer = setTimeout(()=>{pending.delete(requestId);reject(new Error('Apps Script 응답 시간이 초과됐어요.'));},20000);
@@ -63,6 +72,8 @@
     const bridgeUrl = new URL(CFG.appsScriptUrl);
     bridgeChannel = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     bridgeUrl.searchParams.set('bridgeChannel', bridgeChannel);
+    $('gasBridge').addEventListener('load', () => { bridgeDiagnostics.frame = '로드됨'; }, { once: true });
+    $('gasBridge').addEventListener('error', () => { bridgeDiagnostics.frame = '로드 실패'; }, { once: true });
     $('gasBridge').src = bridgeUrl.toString();
   }
 
