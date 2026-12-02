@@ -1,0 +1,5 @@
+apps-script/private-users.local
+apps-script/private_access.gs
+config.private.js
+.env
+.env.*

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>우리집 연결</title>
+</head>
+<body>
+  <p>우리집 가계부 연결을 준비하고 있어요.</p>
+  <script>
+    const APP_ORIGIN = <?!= JSON.stringify(parentOrigin) ?>;
+    const SOURCE = 'ourhome-gas-bridge';
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== APP_ORIGIN) return;
+      const message = event.data || {};
+      if (message.source !== 'ourhome-pwa' || message.type !== 'request' || !message.requestId) return;
+      google.script.run
+        .withSuccessHandler(value => window.parent.postMessage({source:SOURCE,requestId:message.requestId,ok:true,value},APP_ORIGIN))
+        .withFailureHandler(error => window.parent.postMessage({source:SOURCE,requestId:message.requestId,ok:false,error:error.message||String(error)},APP_ORIGIN))
+        .apiRequest(message.accessToken,message.action,message.payload);
+    });
+
+    window.parent.postMessage({source:SOURCE,type:'ready'},APP_ORIGIN);
+  </script>
+</body>
+</html>
